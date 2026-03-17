@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Elite Cricket Tracker Pro</title>
+    <style>
+        :root { --primary: #1a2a6c; --accent: #27ae60; --out: #c0392b; --bg: #f0f2f5; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 10px; touch-action: manipulation; }
+        .container { max-width: 450px; margin: auto; }
+        .box { background: white; padding: 15px; margin-bottom: 12px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h2, h3 { margin: 5px 0; text-align: center; color: var(--primary); }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; box-sizing: border-box; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        button { padding: 15px 5px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        button:active { opacity: 0.7; transform: scale(0.95); }
+        .btn-run { background: var(--primary); color: white; }
+        .btn-extra { background: #f39c12; color: white; }
+        .btn-wicket { background: var(--out); color: white; }
+        .btn-retire { background: #7f8c8d; color: white; }
+        .btn-undo { background: #e67e22; color: white; }
+        .btn-super { background: #8e44ad; color: white; }
+        .btn-action { background: var(--accent); color: white; width: 100%; padding: 15px; font-size: 18px; margin-top: 10px; }
+        .score-display { text-align: center; padding: 10px; border-bottom: 2px dashed #eee; margin-bottom: 10px; }
+        .runs-big { font-size: 48px; font-weight: 800; color: var(--accent); }
+        .card { padding: 12px; border: 1px solid #eee; border-radius: 8px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; background: #fff; }
+        .on-strike { border: 2.5px solid var(--accent); background: #fafffa; font-weight: bold; }
+        .disabled { opacity: 0.2; pointer-events: none; filter: grayscale(1); }
+        .hidden { display: none; }
+        .status-msg { background: #34495e; color: white; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 10px; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+        th { background: #eee; padding: 8px; text-align: left; }
+        td { padding: 8px; border-bottom: 1px solid #eee; }
+        .is-out-row { opacity: 0.6; text-decoration: line-through; background-color: #fceaea; }
+        .last-man-config { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; background: #f9f9f9; padding: 10px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="setup-box" class="box">
+        <h2 id="setup-title">Innings Setup</h2>
+        <input id="teamName" placeholder="Batting Team Name">
+        <div style="display:flex; gap:10px">
+            <select id="playerCount"></select>
+            <select id="matchOvers"></select>
+        </div>
+        <div class="last-man-config">
+            <input type="checkbox" id="lastManOption" style="width: auto; margin: 0;">
+            <label for="lastManOption">Last Man Playing mode?</label>
+        </div>
+        <input id="bat1" placeholder="Striker Name">
+        <input id="bat2" placeholder="Non-Striker Name">
+        <input id="bowlName" placeholder="Opening Bowler Name">
+        <button class="btn-action" onclick="startInnings()">Start Innings</button>
+    </div>
+
+    <div id="main-ui" class="hidden">
+        <div id="game-status" class="status-msg hidden"></div>
+        <div class="box">
+            <h3 id="display-team">TEAM</h3>
+            <div class="score-display">
+                <div class="runs-big" id="score-text">0 / 0</div>
+                <div id="over-text" style="font-size:18px; color:#666">Overs: 0.0 / 0</div>
+                <div id="target-text" style="color:var(--out); font-weight:bold; margin-top:5px; font-size:18px"></div>
+            </div>
+            <div id="live-players">
+                <div id="batsman-area"></div>
+                <div id="bowler-area" class="card" style="border-color:#3498db; border-width:2px"></div>
+            </div>
+        </div>
+
+        <div id="action-zone" class="box">
+            <div class="grid">
+                <button class="btn-run" onclick="addRun(0)">0</button>
+                <button class="btn-run" onclick="addRun(1)">1</button>
+                <button class="btn-run" onclick="addRun(2)">2</button>
+                <button class="btn-run" onclick="addRun(3)">3</button>
+                <button class="btn-run" onclick="addRun(4)">4</button>
+                <button class="btn-run" onclick="addRun(6)">6</button>
+                <button class="btn-extra" onclick="addExtra()">WD/NB</button>
+                <button class="btn-wicket" onclick="takeWicket()">WKT</button>
+                <button class="btn-retire" onclick="retireBatsman()">RETIRE</button>
+                <button class="btn-undo" style="grid-column: span 3" onclick="undoAction()">⬅️ UNDO LAST BALL</button>
+                <button class="btn-super" style="grid-column: span 3" onclick="triggerSuperOver()">🚀 SUPER OVER (Manual)</button>
+                <button id="rotate-strike-btn" style="grid-column: span 3; background:#2980b9; color:white; padding: 18px" onclick="manualRotate()">Manual Rotate Strike 🔄</button>
+            </div>
+            <button id="next-innings-btn" class="btn-action hidden" onclick="prepSecondInnings()">Start 2nd Innings</button>
+            <button id="reset-btn" class="btn-action hidden" style="background:#34495e" onclick="location.reload()">New Match</button>
+        </div>
+
+        <div class="box">
+            <h3>Innings Dashboard</h3>
+            <table>
+                <thead><tr><th>Batsman</th><th>R</th><th>B</th><th>SR</th></tr></thead>
+                <tbody id="dash-bat"></tbody>
+            </table>
+            <table style="margin-top:20px">
+                <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Eco</th></tr></thead>
+                <tbody id="dash-bowl"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const pS = document.getElementById('playerCount');
+    const oS = document.getElementById('matchOvers');
+    for(let i=1;i<=50;i++){ 
+        pS.innerHTML+=`<option value="${i}">${i} Players</option>`; 
+        oS.innerHTML+=`<option value="${i}">${i} Overs</option>`; 
+    }
+    pS.value=11; oS.value=5;
+
+    let match = { innings: 1, target: 0, totalOvers: 5, totalPlayers: 11, firstInningsTeam: "", allowLastMan: false };
+    let live = {};
+    let history = []; // Stack to store states for undo
+
+    function saveState() {
+        history.push(JSON.stringify(live));
+        if(history.length > 20) history.shift(); // Keep last 20 actions
+    }
+
+    function undoAction() {
+        if(history.length === 0) return alert("Nothing to undo!");
+        live = JSON.parse(history.pop());
+        updateUI();
+        document.getElementById('game-status').classList.add('hidden');
+    }
+
+    function startInnings() {
+        const team = document.getElementById('teamName').value.trim();
+        const b1 = document.getElementById('bat1').value.trim();
+        const b2 = document.getElementById('bat2').value.trim();
+        const bw = document.getElementById('bowlName').value.trim();
+
+        if(!team || !b1 || !bw) return alert("Fill Name, Striker, and Bowler!");
+        match.totalOvers = parseInt(oS.value);
+        match.totalPlayers = parseInt(pS.value);
+        match.allowLastMan = document.getElementById('lastManOption').checked;
+
+        live = {
+            team: team, runs: 0, wkts: 0, balls: 0,
+            batsmen: [{n: b1, r: 0, b: 0, out: false}, {n: b2 || "Player 2", r: 0, b: 0, out: false}],
+            bowlers: [{n: bw, r: 0, w: 0, b: 0}],
+            currentBowlerIndex: 0, striker: 0, nonStriker: 1, active: true, lastManStanding: false
+        };
+        document.getElementById('setup-box').classList.add('hidden');
+        document.getElementById('main-ui').classList.remove('hidden');
+        updateUI();
+    }
+
+    function addRun(r) {
+        if(!live.active) return;
+        saveState();
+        live.runs += r; live.balls++;
+        live.batsmen[live.striker].r += r;
+        live.batsmen[live.striker].b++;
+        live.bowlers[live.currentBowlerIndex].r += r; 
+        live.bowlers[live.currentBowlerIndex].b++;
+        checkInningsStatus(true);
+    }
+
+    function addExtra() {
+        if(!live.active) return;
+        saveState();
+        live.runs++; 
+        live.bowlers[live.currentBowlerIndex].r++;
+        checkInningsStatus(false);
+    }
+
+    function takeWicket() {
+        if(!live.active) return;
+        saveState();
+        live.wkts++; live.balls++;
+        live.batsmen[live.striker].out = true;
+        live.bowlers[live.currentBowlerIndex].w++; 
+        live.bowlers[live.currentBowlerIndex].b++;
+        nextBatsmanFlow();
+    }
+
+    function retireBatsman() {
+        if(!live.active) return;
+        if(!confirm("Retire this batsman?")) return;
+        saveState();
+        live.wkts++; 
+        live.batsmen[live.striker].out = true;
+        nextBatsmanFlow();
+    }
+
+    function nextBatsmanFlow() {
+        const limit = match.allowLastMan ? match.totalPlayers : match.totalPlayers - 1;
+        if (live.wkts >= limit) {
+            live.active = false;
+        } else if (live.wkts === match.totalPlayers - 1 && match.allowLastMan) {
+            live.lastManStanding = true;
+            live.nonStriker = null;
+        } else {
+            let n = "";
+            while(!n || n.trim()==="") { n = prompt("New Batsman Name:"); if(n===null) n=""; }
+            live.batsmen.push({n: n.trim(), r: 0, b: 0, out: false});
+            live.striker = live.batsmen.length - 1;
+        }
+        checkInningsStatus(true);
+    }
+
+    function checkInningsStatus(isLegal) {
+        if(live.balls >= match.totalOvers * 6) live.active = false;
+        else if(isLegal && live.balls > 0 && live.balls % 6 === 0 && live.active) {
+            updateUI();
+            let n = "";
+            while(!n || n.trim()==="") { n = prompt("Over Complete! Next Bowler:"); if(n===null) n=""; }
+            n = n.trim();
+            let idx = live.bowlers.findIndex(b => b.n.toLowerCase() === n.toLowerCase());
+            if(idx !== -1) live.currentBowlerIndex = idx;
+            else { live.bowlers.push({n: n, r: 0, w: 0, b: 0}); live.currentBowlerIndex = live.bowlers.length-1; }
+        }
+
+        if(match.innings === 2) {
+            if(live.runs >= match.target) {
+                live.active = false;
+                let wMargin = (match.totalPlayers - 1) - live.wkts;
+                endGame(`${live.team.toUpperCase()} WON by ${wMargin < 0 ? 0 : wMargin} Wickets! 🎉`);
+            } else if (!live.active) {
+                if(live.runs < match.target - 1) endGame(`${match.firstInningsTeam.toUpperCase()} WON by ${(match.target-1)-live.runs} Runs! 🏆`);
+                else endGame("MATCH TIED! 🤝");
+            }
+        } else if(!live.active) {
+            document.getElementById('game-status').innerText = "Innings Complete!";
+            document.getElementById('game-status').classList.remove('hidden');
+            document.getElementById('next-innings-btn').classList.remove('hidden');
+        }
+        updateUI();
+    }
+
+    function triggerSuperOver() {
+        let ov = prompt("Enter number of Overs for Super Over:", "1");
+        let wk = prompt("Enter number of Wickets for Super Over:", "2");
+        if(!ov || !wk) return;
+        match.totalOvers = parseInt(ov);
+        match.totalPlayers = parseInt(wk) + 1;
+        match.innings = 1;
+        match.target = 0;
+        history = [];
+        document.getElementById('main-ui').classList.add('hidden');
+        document.getElementById('setup-box').classList.remove('hidden');
+        document.getElementById('setup-title').innerText = "🚀 SUPER OVER SETUP";
+        document.getElementById('game-status').classList.add('hidden');
+        document.getElementById('next-innings-btn').classList.add('hidden');
+    }
+
+    function prepSecondInnings() {
+        match.target = live.runs + 1; 
+        match.firstInningsTeam = live.team;
+        match.innings = 2;
+        history = [];
+        document.getElementById('setup-box').classList.remove('hidden');
+        document.getElementById('main-ui').classList.add('hidden');
+        document.getElementById('setup-title').innerText = `Target: ${match.target}`;
+        document.getElementById('game-status').classList.add('hidden');
+        document.getElementById('next-innings-btn').classList.add('hidden');
+    }
+
+    function endGame(msg) {
+        const el = document.getElementById('game-status');
+        el.innerHTML = `<h1 style="margin:0; font-size:20px;">${msg}</h1>`;
+        el.style.background = "var(--accent)";
+        el.classList.remove('hidden');
+        document.getElementById('reset-btn').classList.remove('hidden');
+    }
+
+    function updateUI() {
+        document.getElementById('display-team').innerText = live.team.toUpperCase();
+        document.getElementById('score-text').innerText = `${live.runs} / ${live.wkts}`;
+        document.getElementById('over-text').innerText = `Overs: ${Math.floor(live.balls/6)}.${live.balls%6} / ${match.totalOvers}`;
+        document.getElementById('target-text').innerText = (match.innings === 2) ? "Target: " + match.target : "";
+
+        const b1 = live.batsmen[live.striker];
+        const b2 = live.nonStriker !== null ? live.batsmen[live.nonStriker] : null;
+
+        document.getElementById('batsman-area').innerHTML = `
+            <div class="card on-strike"><span>🏏 ${b1.n}</span><span>${b1.r} (${b1.b})</span></div>
+            ${b2 ? `<div class="card"><span>${b2.n}</span><span>${b2.r} (${b2.b})</span></div>` : `<div class="card" style="color:red"><span>NO NON-STRIKER</span></div>`}
+        `;
+
+        const cb = live.bowlers[live.currentBowlerIndex];
+        document.getElementById('bowler-area').innerHTML = `
+            <span>⚾ ${cb.n}</span><span>${cb.w} - ${cb.r} (${Math.floor(cb.b/6)}.${cb.b%6})</span>
+        `;
+
+        document.getElementById('rotate-strike-btn').classList.toggle('disabled', live.lastManStanding || !live.active);
+
+        let batH = "";
+        live.batsmen.forEach(b => {
+            batH += `<tr class="${b.out?'is-out-row':''}"><td>${b.n}</td><td>${b.r}</td><td>${b.b}</td><td>${b.b?(b.r/b.b*100).toFixed(1):'0.0'}</td></tr>`;
+        });
+        document.getElementById('dash-bat').innerHTML = batH;
+
+        let bowlH = "";
+        live.bowlers.forEach(b => {
+            bowlH += `<tr><td>${b.n}</td><td>${Math.floor(b.b/6)}.${b.b%6}</td><td>${b.r}</td><td>${b.w}</td><td>${b.b>0?(b.r/(b.b/6)).toFixed(1):'0.0'}</td></tr>`;
+        });
+        document.getElementById('dash-bowl').innerHTML = bowlH;
+    }
+
+    function manualRotate() {
+        if(!live.active || live.lastManStanding) return;
+        saveState();
+        let temp = live.striker;
+        live.striker = live.nonStriker;
+        live.nonStriker = temp;
+        updateUI();
+    }
+</script>
+</body>
+</html>

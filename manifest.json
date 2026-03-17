@@ -1,0 +1,15 @@
+{
+  "short_name": "CricketPro",
+  "name": "Elite Cricket Tracker Pro",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/5351/5351486.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "./index.html",
+  "background_color": "#1a2a6c",
+  "display": "standalone",
+  "theme_color": "#1a2a6c"
+}
